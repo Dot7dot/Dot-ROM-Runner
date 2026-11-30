@@ -1,0 +1,143 @@
+.vc {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.vc > * { position: absolute; pointer-events: none; }
+
+/* 通用實體感：頂光 + 底部硬陰影，按下時下沉 */
+.vc-shoulder,
+.vc-face,
+.vc-small-btn {
+  background: linear-gradient(180deg, var(--btn-hi), var(--btn) 70%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 0 var(--btn-edge),
+    0 8px 14px rgba(0, 0, 0, 0.45);
+  transition: transform 50ms ease-out, box-shadow 50ms ease-out, background 50ms;
+}
+.vc-shoulder[data-pressed],
+.vc-face[data-pressed],
+.vc-small-btn[data-pressed] {
+  background: var(--btn-pressed);
+  transform: translateY(3px);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6), 0 1px 0 var(--btn-edge);
+}
+
+/* L / R */
+.vc-shoulder {
+  display: grid;
+  place-items: center;
+  border-radius: 999px 999px 14px 14px / 70% 70% 30% 30%;
+  color: var(--btn-label);
+  font: 800 15px var(--font-mono);
+  letter-spacing: 0.08em;
+}
+.vc[data-layout='landscape'] .vc-shoulder { border-radius: 14px; }
+
+/* A / B */
+.vc-face {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--btn-label);
+}
+.vc-face span { font: 800 22px var(--font-mono); }
+.vc-face.a {
+  background: linear-gradient(180deg, #ff7a7e, var(--accent) 70%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 0 #a82f35,
+    0 8px 14px rgba(0, 0, 0, 0.45);
+}
+.vc-face.a[data-pressed] {
+  background: #c93d43;
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5), 0 1px 0 #a82f35;
+}
+
+/* Select / Start */
+.vc-small-btn {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+.vc-small-label {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-top: 9px;
+  color: var(--btn-label);
+  font: 700 9px var(--font-mono);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  opacity: 0.8;
+}
+
+/* D-pad */
+.vc-dpad { aspect-ratio: 1; }
+.vc-dpad-well {
+  position: absolute;
+  inset: 4%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #0f121b, #161a26);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.7), 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.vc-dpad-cross {
+  position: absolute;
+  inset: 10%;
+}
+.vc-arm {
+  position: absolute;
+  width: 34%;
+  height: 34%;
+  background: linear-gradient(180deg, var(--btn-hi), var(--btn));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 3px 0 var(--btn-edge);
+  transition: background 40ms, transform 40ms;
+}
+.vc-arm::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 0;
+  height: 0;
+  border: 7px solid transparent;
+  opacity: 0.55;
+}
+.vc-arm.up { left: 33%; top: 0; border-radius: 12px 12px 0 0; }
+.vc-arm.down { left: 33%; bottom: 0; border-radius: 0 0 12px 12px; }
+.vc-arm.left { left: 0; top: 33%; border-radius: 12px 0 0 12px; }
+.vc-arm.right { right: 0; top: 33%; border-radius: 0 12px 12px 0; }
+.vc-arm.up::after { border-bottom-color: var(--btn-label); border-top-width: 0; }
+.vc-arm.down::after { border-top-color: var(--btn-label); border-bottom-width: 0; }
+.vc-arm.left::after { border-right-color: var(--btn-label); border-left-width: 0; }
+.vc-arm.right::after { border-left-color: var(--btn-label); border-right-width: 0; }
+.vc-arm[data-pressed] {
+  background: var(--btn-pressed);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.6);
+  transform: translateY(2px);
+}
+.vc-arm[data-pressed]::after { opacity: 1; filter: drop-shadow(0 0 4px var(--accent)); }
+.vc-dpad-hub {
+  position: absolute;
+  left: 33%;
+  top: 33%;
+  width: 34%;
+  height: 34%;
+  background: linear-gradient(180deg, var(--btn-hi), var(--btn));
+  box-shadow: 0 3px 0 var(--btn-edge);
+}
+.vc-dpad-hub::after {
+  content: '';
+  position: absolute;
+  inset: 28%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #1b2030, #0e1018);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+}

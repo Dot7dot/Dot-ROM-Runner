@@ -1,0 +1,73 @@
+:root {
+  /* 遊戲庫 / 設定頁（可跟隨系統深淺） */
+  --bg: #f3f1ec;
+  --surface: #ffffff;
+  --surface-2: #ece9e2;
+  --text: #1c1f27;
+  --text-dim: #6b7080;
+  --line: rgba(20, 23, 31, 0.1);
+  --accent: #ff5a5f;
+  --accent-ink: #ffffff;
+  --accent-2: #4cc9f0;
+  --ok: #06d6a0;
+  --warn: #ffd166;
+  --shadow-card: 0 1px 2px rgba(20, 23, 31, 0.06), 0 8px 24px rgba(20, 23, 31, 0.08);
+
+  /* 掌機本體（遊玩畫面一律深色） */
+  --body: #1a1e2b;
+  --body-2: #232838;
+  --bezel: #0b0d13;
+  --btn: #2d3447;
+  --btn-hi: #3b4460;
+  --btn-pressed: #1b2030;
+  --btn-label: #aab2c8;
+  --btn-edge: #0e1018;
+
+  --font: -apple-system, BlinkMacSystemFont, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Noto Sans Mono', monospace;
+
+  --r-sm: 10px;
+  --r-md: 16px;
+  --r-lg: 24px;
+
+  --sat: env(safe-area-inset-top, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+
+  --ctl-opacity: 1;
+  --ctl-scale: 1;
+  --sheet-ms: 200ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1218;
+    --surface: #1a1e2b;
+    --surface-2: #232838;
+    --text: #eef0f6;
+    --text-dim: #9097ab;
+    --line: rgba(255, 255, 255, 0.09);
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --sheet-ms: 0ms; }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body, #root {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
