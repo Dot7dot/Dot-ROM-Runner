@@ -2,7 +2,7 @@
 
 在手機上遊玩 GBA 遊戲的模擬器 App（PWA）。使用者自行匯入合法持有的 ROM，支援直式 / 橫式虛擬手把、1×–5× 加速、即時存檔（含縮圖與 9 個槽位）。
 
-> 目前進度：**Phase 0（UI 骨架）**。使用 `MockCore` 假核心，已可走完「遊戲庫 → 匯入 → 遊玩 → 按鍵 → MENU → 切速度 → 存 / 讀檔 → 返回」；mGBA 核心（`@thenick775/mgba-wasm`）將在 Phase 1 接入。
+> 目前進度：**Phase 1（核心整合）**。已接入 mGBA（`@thenick775/mgba-wasm` 2.6.0）：可匯入真實 ROM（含 .zip）並遊玩、卡帶存檔寫入 IndexedDB、可匯出 / 匯入 `.sav`。UI 開發仍可用模擬核心：網址加 `?core=mock` 或設定 `VITE_CORE=mock`。
 
 ## 特色
 
@@ -22,6 +22,16 @@ npm run test       # Vitest 單元測試
 npm run preview    # 預覽建置結果（port 4173）
 ```
 
+`postinstall` / `dev` / `build` 會執行 `scripts/copy-core.mjs`，把 `mgba.js`、`mgba.wasm` 複製到 `public/core/`（已加入 `.gitignore`）。核心檔必須與頁面同源。
+
+真實核心 E2E（需自備一個可合法使用的 GBA ROM，例如 [jsmolka/gba-tests](https://github.com/jsmolka/gba-tests) 的 `arm.gba`；ROM 不可放進 repo）：
+
+```bash
+npm run build && TEST_ROM=/path/to/test.gba npm run e2e:real   # 未設定 TEST_ROM 會略過
+```
+
+截圖輸出到 `docs/screenshots/11-real-core-portrait.png`。
+
 端對端流程與手機尺寸截圖（需先 `npm run build`；使用環境中的 Chromium，沒有的話先執行 `npx playwright install chromium`）：
 
 ```bash
@@ -34,6 +44,19 @@ npm run build && npm run screenshots
 
 方向鍵 = 十字鍵、`X` = A、`Z` = B、`A` = L、`S` = R、`Enter` = Start、`Shift` = Select、按住 `Tab` = 加速（5×）。
 
+## 部署：Cross-Origin Isolation（COOP / COEP）
+
+mGBA WebAssembly 使用 pthreads，需要 `SharedArrayBuffer`，因此網站**必須**以下列標頭提供，否則 App 會顯示錯誤頁而不啟動核心：
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+- **Cloudflare Pages / Netlify**：直接使用 `public/_headers`（已設定）。
+- **開發 / 預覽**：`vite.config.ts` 已為 `server` 與 `preview` 加上標頭。
+- **GitHub Pages**：無法自訂 HTTP 標頭，需改用 [`coi-serviceworker`](https://github.com/gzuidhof/coi-serviceworker) 由 Service Worker 注入標頭（尚未內建）。
+
 ## 文件
 
 - [系統架構設計書](docs/ARCHITECTURE.md)：技術選型、分層、`EmulatorCore` 介面、開發階段
@@ -42,4 +65,6 @@ npm run build && npm run screenshots
 
 ## 授權與聲明
 
-本程式不提供任何 ROM 或 BIOS，請只匯入你合法持有的遊戲。mGBA 以 MPL-2.0 授權（Phase 1 起使用）。
+本程式不提供任何 ROM 或 BIOS，請只匯入你合法持有的遊戲。
+
+本程式使用 [mGBA](https://github.com/mgba-emu/mgba) 模擬器核心（Copyright © endrift 與 mGBA 貢獻者，以 [MPL-2.0](https://www.mozilla.org/MPL/2.0/) 授權）。WebAssembly 版本來自 [thenick775/mgba](https://github.com/thenick775/mgba)（`@thenick775/mgba-wasm`）。mGBA 原始碼可於上述連結取得。

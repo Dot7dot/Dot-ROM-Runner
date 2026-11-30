@@ -8,7 +8,7 @@ export const MAX_ROM_BYTES = 32 * 1024 * 1024;
 export type ImportResult =
   | { status: 'added'; game: GameRecord }
   | { status: 'duplicate'; game: GameRecord }
-  | { status: 'failed'; name: string; reason: 'tooLarge' | 'error' };
+  | { status: 'failed'; name: string; reason: 'tooLarge' | 'invalidRom' | 'error' };
 
 async function sha1Hex(data: Uint8Array): Promise<string> {
   if (globalThis.crypto?.subtle) {
@@ -37,6 +37,26 @@ export function extractFromZip(zip: Uint8Array): { name: string; data: Uint8Arra
   return pick ? { name: pick.split('/').pop() ?? pick, data: files[pick] } : null;
 }
 
+let persistRequested = false;
+/** 第一次成功匯入後請求持久化儲存，降低瀏覽器清除資料的機率。 */
+async function requestPersistOnce() {
+  if (persistRequested) return;
+  persistRequested = true;
+  try {
+    await navigator.storage?.persist?.();
+  } catch {
+    /* ignore */
+  }
+}
+
+export type RomValidation = 'ok' | 'tooLarge' | 'invalidRom';
+
+/** 解壓後的 ROM 驗證：大小 ≤ 32MB，且 0xB2 固定值為 0x96。 */
+export function validateRom(data: Uint8Array): RomValidation {
+  if (data.length > MAX_ROM_BYTES) return 'tooLarge';
+  return parseGbaHeader(data).valid ? 'ok' : 'invalidRom';
+}
+
 export async function importFile(file: File): Promise<ImportResult> {
   try {
     if (file.size > MAX_ROM_BYTES * 2) return { status: 'failed', name: file.name, reason: 'tooLarge' };
@@ -48,7 +68,9 @@ export async function importFile(file: File): Promise<ImportResult> {
       name = inner.name;
       data = inner.data;
     }
-    if (data.length > MAX_ROM_BYTES) return { status: 'failed', name: file.name, reason: 'tooLarge' };
+    const v = validateRom(data);
+    if (v === 'tooLarge') return { status: 'failed', name: file.name, reason: 'tooLarge' };
+    if (v === 'invalidRom') return { status: 'failed', name, reason: 'invalidRom' };
 
     const id = (await sha1Hex(data)).slice(0, 16);
     const db = await getDb();
@@ -56,8 +78,7 @@ export async function importFile(file: File): Promise<ImportResult> {
     if (existing) return { status: 'duplicate', game: existing };
 
     const header = parseGbaHeader(data);
-    // Phase 0 使用模擬核心：header 無效的檔案也允許匯入，標題改用檔名。
-    const title = header.valid && header.title ? header.title : stripExt(name);
+    const title = header.title || stripExt(name);
     const cover = await generateCover(id);
     const game: GameRecord = {
       id,
@@ -74,11 +95,7 @@ export async function importFile(file: File): Promise<ImportResult> {
       tx.objectStore('roms').put({ id, data: new Blob([data as BlobPart]) }),
       tx.done,
     ]);
-    try {
-      await navigator.storage?.persist?.();
-    } catch {
-      /* ignore */
-    }
+    void requestPersistOnce();
     return { status: 'added', game };
   } catch {
     return { status: 'failed', name: file.name, reason: 'error' };

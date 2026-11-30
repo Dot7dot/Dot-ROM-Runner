@@ -4,13 +4,16 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "node scripts/copy-core.mjs && vite",
+    "build": "node scripts/copy-core.mjs && tsc --noEmit && vite build",
+    "postinstall": "node scripts/copy-core.mjs",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
-    "screenshots": "node tests/e2e/screenshots.mjs"
+    "screenshots": "node tests/e2e/screenshots.mjs",
+    "e2e:real": "node tests/e2e/real-core.mjs"
   },
   "dependencies": {
+    "@thenick775/mgba-wasm": "2.6.0",
     "fflate": "^0.8.2",
     "idb": "^8.0.0",
     "react": "^18.3.1",
@@ -20,6 +23,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
+    "@types/emscripten": "^1.41.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",

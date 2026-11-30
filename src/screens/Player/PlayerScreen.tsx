@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { createCore } from '../../core/createCore';
+import { getSharedCanvas } from '../../core/canvas';
 import type { EmulatorCore } from '../../core/EmulatorCore';
+import { canUnlockAudio } from '../../core/extras';
 import { t } from '../../i18n/zh-TW';
 import { VirtualController } from '../../components/VirtualController/VirtualController';
 import { Toast } from '../../components/common/Toast';
@@ -21,7 +23,10 @@ import { useUiStore } from '../../stores/uiStore';
 import { usePlayerLayout } from './usePlayerLayout';
 import './PlayerScreen.css';
 
-type Status = 'loading' | 'ready' | 'missing';
+type Status = 'loading' | 'ready' | 'missing' | 'error' | 'crashed';
+
+/** 串行化各局遊戲的啟動／結束，避免共用核心被並行操作（含 StrictMode 重複 effect）。 */
+let chain: Promise<unknown> = Promise.resolve();
 
 const px = (r: { x: number; y: number; w: number; h: number }) => ({ left: r.x, top: r.y, width: r.w, height: r.h });
 
@@ -29,7 +34,7 @@ export function PlayerScreen() {
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
   const layout = usePlayerLayout();
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasHostRef = useRef<HTMLDivElement>(null);
   const coreRef = useRef<EmulatorCore | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [title, setTitle] = useState('');
@@ -52,28 +57,69 @@ export function PlayerScreen() {
   const volume = useSettingsStore((s) => s.volume);
   const muteFast = useSettingsStore((s) => s.muteOnFastForward);
 
+  // 把共用核心畫布掛進畫面
+  useEffect(() => {
+    const host = canvasHostRef.current;
+    const canvas = getSharedCanvas();
+    if (!host) return;
+    Object.assign(canvas.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%' });
+    host.appendChild(canvas);
+    return () => {
+      canvas.remove();
+    };
+  }, []);
+
   // 啟動 / 結束遊戲
   useEffect(() => {
     let cancelled = false;
+    let loaded = false;
     const core = createCore();
     coreRef.current = core;
     const ui = useUiStore.getState();
     ui.setMenuOpen(false);
     ui.setStateSheetOpen(false);
     ui.setResumeOverlay(false);
+    setStatus('loading');
+    setResumePrompt(false);
 
-    (async () => {
+    const offs: Array<() => void> = [];
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const start = async () => {
+      if (cancelled) return;
       const game = await getGame(gameId);
       const rom = game ? await getRom(gameId) : null;
       if (cancelled) return;
-      if (!game || !rom || !canvasRef.current) {
+      if (!game || !rom) {
         setStatus('missing');
         return;
       }
       setTitle(game.title);
-      await core.init(canvasRef.current);
-      await core.loadRom(gameId, rom);
+      try {
+        await core.init(getSharedCanvas());
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) setStatus('error');
+        return;
+      }
       if (cancelled) return;
+      try {
+        await core.loadRom(gameId, rom);
+      } catch (e) {
+        console.error(e);
+        if (!cancelled) setStatus('error');
+        return;
+      }
+      loaded = true;
+      if (cancelled) return;
+      // 卡帶存檔更新 → debounce 1 秒後寫回 IndexedDB
+      offs.push(
+        core.on('batterySaveUpdated', () => {
+          clearTimeout(saveTimer);
+          saveTimer = setTimeout(() => void core.sync(), 1000);
+        }),
+        core.on('crashed', () => setStatus('crashed')),
+      );
       useSessionStore.getState().attach(core, gameId);
       useSessionStore.getState().applyVolume();
       setStatus('ready');
@@ -81,20 +127,30 @@ export function PlayerScreen() {
       await useSessionStore.getState().refreshStates();
       const metas = await listStateMeta(gameId);
       if (!cancelled && metas.some((m) => m.slot === AUTO_SLOT)) setResumePrompt(true);
-    })();
+    };
+
+    const work = chain.then(start).catch((e) => console.error(e));
+    chain = work;
 
     return () => {
       cancelled = true;
       bus.releaseAll();
-      const s = useSessionStore.getState();
-      void (async () => {
-        if (s.core === core) {
-          await s.captureAuto();
-        }
-        await core.quit();
-        if (useSessionStore.getState().core === core) useSessionStore.getState().detach();
-      })();
       coreRef.current = null;
+      chain = work.then(async () => {
+        offs.forEach((f) => f());
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          if (loaded) await core.sync();
+        }
+        const s = useSessionStore.getState();
+        if (loaded && s.core === core) await s.captureAuto();
+        try {
+          await core.quit();
+        } catch (e) {
+          console.error(e);
+        }
+        if (useSessionStore.getState().core === core) useSessionStore.getState().detach();
+      });
     };
   }, [gameId, bus]);
 
@@ -133,20 +189,47 @@ export function PlayerScreen() {
       bus.releaseAll();
       coreRef.current?.pause();
       setResumeOverlay(true);
-      void useSessionStore.getState().captureAuto();
+      void (async () => {
+        await useSessionStore.getState().captureAuto();
+        await coreRef.current?.sync();
+      })();
+    };
+    const onPageHide = () => {
+      coreRef.current?.pause();
+      void (async () => {
+        await useSessionStore.getState().captureAuto();
+        await coreRef.current?.sync();
+      })();
     };
     document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onPageHide);
+    };
   }, [status, bus, setResumeOverlay]);
 
   const exit = () => navigate('/');
   const side = layout.orientation === 'portrait' ? 'bottom' : 'right';
 
   return (
-    <div className="player" data-orientation={layout.orientation} data-testid="player">
+    <div
+      className="player"
+      data-orientation={layout.orientation}
+      data-testid="player"
+      onPointerDownCapture={() => {
+        // iOS：AudioContext 必須在使用者手勢中 resume
+        const c = coreRef.current;
+        if (c && canUnlockAudio(c)) c.unlockAudio();
+      }}
+    >
       <div className="bezel" style={px(layout.bezel)}>
-        <canvas ref={canvasRef} className="gba-canvas" style={{ left: 10, top: 10, width: layout.screen.w, height: layout.screen.h }} />
-        {status === 'loading' && <div className="center-note">{t.player.loading}</div>}
+        <div
+          ref={canvasHostRef}
+          className="gba-canvas-host"
+          style={{ position: 'absolute', left: 10, top: 10, width: layout.screen.w, height: layout.screen.h }}
+        />
+        {status === 'loading' && <div className="center-note">{t.player.coreLoading}</div>}
       </div>
 
       {layout.orientation === 'portrait' && (
@@ -158,9 +241,16 @@ export function PlayerScreen() {
         </div>
       )}
 
-      {status === 'missing' ? (
-        <div className="missing">
-          <p>{t.player.notFound}</p>
+      {status === 'missing' || status === 'error' || status === 'crashed' ? (
+        <div className="missing" data-testid="player-error">
+          <p>
+            {status === 'missing' ? t.player.notFound : status === 'crashed' ? t.player.crashed : t.player.romFailed}
+          </p>
+          {status !== 'missing' && (
+            <button className="btn primary" onClick={() => window.location.reload()}>
+              {t.player.reload}
+            </button>
+          )}
           <button className="btn primary" onClick={exit}>
             {t.player.backToLibrary}
           </button>

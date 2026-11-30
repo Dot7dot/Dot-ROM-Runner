@@ -80,7 +80,7 @@ const isPressed = (btn) => page.evaluate((b) => !!document.querySelector(`[data-
 
 try {
   // 1. 空的遊戲庫
-  await page.goto(URL_);
+  await page.goto(URL_ + '/?core=mock');
   await page.getByTestId('empty-state').waitFor();
   await page.waitForTimeout(300);
   await shot('01-library-empty.png');

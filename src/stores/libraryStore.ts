@@ -34,7 +34,9 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       const r = await lib.importFile(f);
       if (r.status === 'added') toast(t.library.imported(r.game.title));
       else if (r.status === 'duplicate') toast(t.library.duplicate(r.game.title));
-      else toast(r.reason === 'tooLarge' ? t.library.tooLarge : t.library.importFailed(r.name));
+      else if (r.reason === 'tooLarge') toast(t.library.tooLarge);
+      else if (r.reason === 'invalidRom') toast(t.library.invalidRom(r.name));
+      else toast(t.library.importFailed(r.name));
     }
     await get().load();
     set({ importing: false });

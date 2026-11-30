@@ -143,14 +143,20 @@ export function SettingsScreen() {
         <h2>{t.settings.about}</h2>
         <div className="group">
           <Row label={t.settings.version}>
-            <span className="val">0.0.0 (Phase 0)</span>
+            <span className="val">0.1.0 (Phase 1)</span>
           </Row>
           <Row label={t.settings.license}>
             <a className="link" href="https://github.com/mgba-emu/mgba" target="_blank" rel="noreferrer">
+              {t.settings.mgbaSource}
+            </a>
+          </Row>
+          <Row label={t.settings.mgbaWasmSource}>
+            <a className="link" href="https://github.com/thenick775/mgba" target="_blank" rel="noreferrer">
               {t.settings.source}
             </a>
           </Row>
         </div>
+        <p className="disclaimer">{t.settings.mgbaCredit}</p>
         <p className="disclaimer">{t.settings.disclaimer}</p>
       </main>
     </div>

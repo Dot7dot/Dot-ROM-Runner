@@ -4,6 +4,7 @@ import { t } from '../../i18n/zh-TW';
 import type { GameRecord } from '../../services/storage/db';
 import { useLibraryStore } from '../../stores/libraryStore';
 import { useUiStore } from '../../stores/uiStore';
+import { exportSave, importSave } from '../../services/batterySave';
 import { Sheet } from '../../components/common/Sheet';
 import { Toast } from '../../components/common/Toast';
 import { useObjectUrl } from '../../components/common/useObjectUrl';
@@ -97,11 +98,34 @@ export function LibraryScreen() {
 
   const pick = () => fileRef.current?.click();
 
-  const exportSave = async () => {
-    // Phase 0：尚無卡帶存檔；Phase 1 由 core.exportBatterySave() 提供
-    useUiStore.getState().showToast(t.library.exportSaveNone);
+  const saveFileRef = useRef<HTMLInputElement>(null);
+
+  const doExportSave = async () => {
+    const g = actionGame;
     setActionGame(null);
+    if (!g) return;
+    const toast = useUiStore.getState().showToast;
+    try {
+      const r = await exportSave(g.id, g.title);
+      toast(r === 'ok' ? t.library.saveExported(g.title) : r === 'none' ? t.library.exportSaveNone : t.library.coreUnavailable);
+    } catch {
+      toast(t.library.coreUnavailable);
+    }
   };
+
+  const doImportSave = async (file: File) => {
+    const g = saveTarget.current;
+    saveTarget.current = null;
+    if (!g) return;
+    const toast = useUiStore.getState().showToast;
+    try {
+      const r = await importSave(g.id, file);
+      toast(r === 'ok' ? t.library.saveImported(g.title) : t.library.coreUnavailable);
+    } catch {
+      toast(t.library.saveImportFailed);
+    }
+  };
+  const saveTarget = useRef<GameRecord | null>(null);
 
   return (
     <div className="lib">
@@ -131,6 +155,19 @@ export function LibraryScreen() {
         data-testid="file-input"
         onChange={(e) => {
           if (e.target.files?.length) void importFiles(e.target.files);
+          e.target.value = '';
+        }}
+      />
+
+      <input
+        ref={saveFileRef}
+        type="file"
+        accept=".sav"
+        hidden
+        data-testid="save-input"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void doImportSave(f);
           e.target.value = '';
         }}
       />
@@ -178,8 +215,18 @@ export function LibraryScreen() {
         >
           {t.library.rename}
         </button>
-        <button className="row-btn" onClick={exportSave}>
+        <button className="row-btn" onClick={doExportSave}>
           {t.library.exportSave}
+        </button>
+        <button
+          className="row-btn"
+          onClick={() => {
+            saveTarget.current = actionGame;
+            setActionGame(null);
+            saveFileRef.current?.click();
+          }}
+        >
+          {t.library.importSave}
         </button>
         <button
           className="row-btn danger"
